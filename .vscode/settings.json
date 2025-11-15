@@ -1,0 +1,5 @@
+{
+  "python.defaultInterpreterPath": "./backend/.venv/bin/python",
+  "editor.formatOnSave": true,
+  "python.analysis.typeCheckingMode": "basic"
+}

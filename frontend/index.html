@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>AI Wiki Quiz Generator</title>
+  <style>
+    body { font-family: system-ui, Arial; max-width: 900px; margin: 24px auto; padding: 0 12px; }
+    .card { border: 1px solid #ddd; padding: 12px; border-radius: 8px; margin-bottom: 12px; }
+    .row { display:flex; gap:8px; margin-bottom:8px; }
+    button { padding:8px 12px; }
+  </style>
+</head>
+<body>
+  <h1>AI Wiki Quiz Generator</h1>
+  <div class="card">
+    <label>Wikipedia URL</label>
+    <div class="row">
+      <input id="url" style="flex:1" placeholder="https://en.wikipedia.org/wiki/Alan_Turing"/>
+      <button id="gen">Generate Quiz</button>
+    </div>
+    <div id="result"></div>
+  </div>
+
+  <div class="card">
+    <h3>History</h3>
+    <div id="history"></div>
+  </div>
+
+<script>
+const API_ROOT = "http://localhost:8000";
+
+async function loadHistory(){
+  try{
+    const r = await fetch(API_ROOT + "/history");
+    const arr = await r.json();
+    const el = document.getElementById("history");
+    el.innerHTML = "";
+    arr.forEach(item => {
+      const d = document.createElement("div");
+      d.innerHTML = `<div style="display:flex; justify-content:space-between; padding:6px 0;">
+        <div>${item.title || item.url}</div>
+        <div><button onclick="openQuiz(${item.id})">Details</button></div>
+      </div>`;
+      el.appendChild(d);
+    });
+  }catch(e){
+    document.getElementById("history").innerText = "Failed to load history (start backend).";
+  }
+}
+
+async function openQuiz(id){
+  const r = await fetch(API_ROOT + "/quiz/" + id);
+  const data = await r.json();
+  displayResult(data.data);
+}
+
+function displayResult(data){
+  const el = document.getElementById("result");
+  el.innerHTML = `<h3>${data.title}</h3><p>${data.summary}</p>`;
+  data.quiz.forEach((q, idx) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `<b>Q${idx+1} (${q.difficulty})</b><div>${q.question}</div>
+      <ol type="A">
+        ${q.options.map(o=>"<li>"+o+"</li>").join("")}
+      </ol>
+      <div><b>Answer:</b> ${q.answer}</div>
+      <div><i>${q.explanation}</i></div>`;
+    el.appendChild(card);
+  });
+}
+
+document.getElementById("gen").addEventListener("click", async () => {
+  const url = document.getElementById("url").value.trim();
+  if(!url) return alert("Enter a wikipedia URL");
+  document.getElementById("result").innerText = "Generating...";
+  try{
+    const r = await fetch(API_ROOT + "/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url })
+    });
+    if(!r.ok){
+      const err = await r.json();
+      document.getElementById("result").innerText = "Error: " + (err.detail || r.statusText);
+      return;
+    }
+    const out = await r.json();
+    displayResult(out.data);
+    loadHistory();
+  }catch(e){
+    document.getElementById("result").innerText = "Network error: " + e;
+  }
+});
+
+loadHistory();
+</script>
+</body>
+</html>
